@@ -1,5 +1,11 @@
 # Changelog — Gemini Theme Studio
 
+## v1.6.0
+- **Chặn triệt để chữ hiển thị dưới/sau thanh nhập chat `+ Ask Gemini`**:
+  - Tách riêng bộ dò `infinite-scroller[data-test-id="chat-history-container"]` theo thứ tự ưu tiên rõ ràng, sửa lỗi `querySelector` bắt nhầm phần tử cha `#chat-history` (`overflow: visible`) ở bản `v1.5.0`.
+  - Cắt mặt nạ chuẩn sát `4px` ngay phía trên mép trên `+ Ask Gemini` với vệt mờ gọn `22px`, tối đa hóa không gian đọc mà tuyệt đối không để chữ lọt xuống sau/dưới thanh chat.
+  - Tự đồng bộ lại tọa độ mép cắt sau animation trượt thanh chat (`450ms`), khi gõ nhiều dòng (`input`), khi đổi kích thước cửa sổ (`resize`) và trong chu kỳ kiểm tra nhẹ.
+
 ## v1.5.0
 - **Sửa triệt để lỗi bị cắt ngắn phạm vi hiển thị nội dung chat**:
   - Loại bỏ mức cắt sàn cố định `92px` trên mặt nạ cuộn (`[data-gts-scroll-fade="1"]`): chỉ cắt đúng phần thực sự bị khung `+ Ask Gemini` chồng lên (`rawOverlap > 0`), còn khi vùng cuộn đã dừng sẵn phía trên Composer thì chỉ tạo vệt mờ mềm `22px` sát mép dưới để tận dụng tối đa chiều cao đọc.

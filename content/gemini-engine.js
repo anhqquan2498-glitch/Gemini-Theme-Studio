@@ -35,6 +35,13 @@
   let auraEnabledLive = true;
   let auraWindowBlurred = false;
   let auraStateRaf = 0;
+  let fadeBoundsRaf = 0;
+  let fadeSettleTimer = 0;
+  let lastFadeCut = -1;
+  let lastFadeFeather = -1;
+  let lastScrollPad = -1;
+  let activeScrollEl = null;
+  let activeComposerEl = null;
   let scanTimer = 0;
   let pollTimer = 0;
   let themeModeObserver = null;
@@ -117,6 +124,11 @@
       docEl.removeAttribute("data-gts-panel-on");
       docEl.setAttribute("data-gts-aura", "0");
       auraEnabledLive = false;
+      activeScrollEl = null;
+      activeComposerEl = null;
+      lastFadeCut = -1;
+      lastFadeFeather = -1;
+      lastScrollPad = -1;
       clearAllAuras();
       clearLayoutMarkers();
       applyCustomCss("");
@@ -476,6 +488,91 @@
     setTimeout(() => applySpinRate(entry, entry.state === "working"), 80);
   }
 
+  function findChatScrollContainer(mainRoot) {
+    const directSelectors = [
+      'infinite-scroller[data-test-id="chat-history-container"]',
+      "chat-window infinite-scroller",
+      "main infinite-scroller",
+    ];
+    for (const sel of directSelectors) {
+      try {
+        const el = mainRoot.querySelector(sel);
+        if (el && el.isConnected && !el.closest("bard-sidenav, mat-sidenav, #gts-studio-host")) {
+          const r = el.getBoundingClientRect();
+          if (r.width >= 320 && r.height >= 200) return el;
+        }
+      } catch {}
+    }
+    const seed = mainRoot.querySelector("model-response, message-content, user-query");
+    if (!seed) return null;
+    let cur = seed.parentElement;
+    for (let depth = 0; depth < 10 && cur && cur !== document.body; depth++) {
+      if (cur.closest("bard-sidenav, mat-sidenav, #gts-studio-host")) break;
+      const cs = getComputedStyle(cur);
+      const isScroll = cur.tagName.toLowerCase() === "infinite-scroller" || cs.overflowY === "auto" || cs.overflowY === "scroll";
+      if (isScroll) {
+        const r = cur.getBoundingClientRect();
+        if (r.width >= 320 && r.height >= 200) return cur;
+      }
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
+  function applyScrollFadeVars(cutPx, featherPx, padBottomPx) {
+    const rs = document.documentElement.style;
+    if (cutPx !== lastFadeCut) {
+      lastFadeCut = cutPx;
+      rs.setProperty("--gts-fade-cut", `${cutPx}px`);
+    }
+    if (featherPx !== lastFadeFeather) {
+      lastFadeFeather = featherPx;
+      rs.setProperty("--gts-fade-feather", `${featherPx}px`);
+    }
+    if (padBottomPx !== lastScrollPad) {
+      lastScrollPad = padBottomPx;
+      rs.setProperty("--gts-scroll-pad-bottom", `${padBottomPx}px`);
+    }
+  }
+
+  function syncScrollFadeBounds() {
+    fadeBoundsRaf = 0;
+    if (currentConfig.enabled === false) return;
+    const scrollEl = activeScrollEl;
+    if (!scrollEl || !scrollEl.isConnected) return;
+    const mainRoot = document.querySelector("bard-sidenav-content, chat-window, main") || document;
+    const hasTurns = Boolean(mainRoot.querySelector("model-response, user-query, message-content"));
+    const comp = activeComposerEl && activeComposerEl.isConnected ? activeComposerEl : null;
+    const r = scrollEl.getBoundingClientRect();
+    const cr = comp ? comp.getBoundingClientRect() : null;
+    const composerAtBottom = Boolean(cr && cr.height > 0 && cr.top >= window.innerHeight * 0.52);
+    const safeFade = hasTurns && (!comp || (!scrollEl.contains(comp) && composerAtBottom));
+    if (safeFade) {
+      if (scrollEl.getAttribute("data-gts-scroll-fade") !== "1") {
+        scrollEl.setAttribute("data-gts-scroll-fade", "1");
+      }
+      const rawOverlap = cr ? Math.round(r.bottom - cr.top) : 0;
+      const cutPx = rawOverlap > 0 ? P.clamp(rawOverlap + 4, 0, 280, 0) : 0;
+      const featherPx = 22;
+      const padBottomPx = cutPx > 0 ? Math.max(44, cutPx + 36) : 28;
+      applyScrollFadeVars(cutPx, featherPx, padBottomPx);
+      if (scrollEl.firstElementChild && (!comp || !scrollEl.firstElementChild.contains(comp))) {
+        scrollEl.firstElementChild.setAttribute("data-gts-scroll-inner", "1");
+      }
+    } else {
+      scrollEl.removeAttribute("data-gts-scroll-fade");
+      if (scrollEl.firstElementChild) {
+        scrollEl.firstElementChild.removeAttribute("data-gts-scroll-inner");
+      }
+      applyScrollFadeVars(0, 0, 28);
+    }
+  }
+
+  function scheduleFadeBoundsSync() {
+    if (fadeBoundsRaf) return;
+    fadeBoundsRaf = requestAnimationFrame(syncScrollFadeBounds);
+  }
+
   function tagGeminiLayout() {
     if (currentConfig.enabled === false) return;
 
@@ -491,6 +588,7 @@
       mountAuraOnComposer(node);
     }
     const primaryComposer = composers[0] || null;
+    activeComposerEl = primaryComposer;
 
     let sidebarRight = 0;
     const primarySidebar = document.querySelector("bard-sidenav, mat-sidenav");
@@ -546,45 +644,20 @@
     }
 
     const mainRoot = mainCanvas || document;
-    const hasConversationTurns = Boolean(mainRoot.querySelector("model-response, user-query, message-content"));
-    const seed = mainRoot.querySelector('[data-test-id="chat-history-container"], #chat-history, chat-window infinite-scroller, model-response, user-query, message-content');
-    if (seed) {
-      let cur = seed;
-      for (let depth = 0; depth < 10 && cur && cur !== document.body; depth++) {
-        const cs = getComputedStyle(cur);
-        const isScroll = cur.tagName.toLowerCase() === "infinite-scroller" || cs.overflowY === "auto" || cs.overflowY === "scroll";
-        if (isScroll) {
-          const r = cur.getBoundingClientRect();
-          if (r.width >= 320 && r.height >= 240) {
-            cur.setAttribute("data-gts-scroll", "1");
-            const cr = primaryComposer ? primaryComposer.getBoundingClientRect() : null;
-            const composerAtBottom = Boolean(cr && cr.top >= window.innerHeight * 0.55);
-            const safeFade = hasConversationTurns && (!primaryComposer || (!cur.contains(primaryComposer) && composerAtBottom));
-            if (safeFade) {
-              cur.setAttribute("data-gts-scroll-fade", "1");
-              const rawOverlap = cr ? Math.round(r.bottom - cr.top) : 0;
-              const cutPx = rawOverlap > 0 ? P.clamp(rawOverlap + 4, 0, 180, 0) : 0;
-              const featherPx = cutPx > 0 ? 28 : 22;
-              const padBottomPx = cutPx > 0 ? Math.max(40, cutPx + 32) : 28;
-              document.documentElement.style.setProperty("--gts-fade-cut", `${cutPx}px`);
-              document.documentElement.style.setProperty("--gts-fade-feather", `${featherPx}px`);
-              document.documentElement.style.setProperty("--gts-scroll-pad-bottom", `${padBottomPx}px`);
-            } else {
-              cur.removeAttribute("data-gts-scroll-fade");
-              document.documentElement.style.setProperty("--gts-fade-cut", "0px");
-              document.documentElement.style.setProperty("--gts-fade-feather", "0px");
-              document.documentElement.style.setProperty("--gts-scroll-pad-bottom", "28px");
-            }
-            if (hasConversationTurns && cur.firstElementChild && (!primaryComposer || !cur.firstElementChild.contains(primaryComposer))) {
-              cur.firstElementChild.setAttribute("data-gts-scroll-inner", "1");
-            } else if (cur.firstElementChild) {
-              cur.firstElementChild.removeAttribute("data-gts-scroll-inner");
-            }
-            break;
-          }
-        }
-        cur = cur.parentElement;
-      }
+    const scrollEl = findChatScrollContainer(mainRoot);
+    if (activeScrollEl && activeScrollEl !== scrollEl) {
+      try {
+        activeScrollEl.removeAttribute("data-gts-scroll");
+        activeScrollEl.removeAttribute("data-gts-scroll-fade");
+        if (activeScrollEl.firstElementChild) activeScrollEl.firstElementChild.removeAttribute("data-gts-scroll-inner");
+      } catch {}
+    }
+    activeScrollEl = scrollEl;
+    if (scrollEl) {
+      scrollEl.setAttribute("data-gts-scroll", "1");
+      syncScrollFadeBounds();
+      clearTimeout(fadeSettleTimer);
+      fadeSettleTimer = setTimeout(syncScrollFadeBounds, 450);
     }
   }
 
@@ -650,6 +723,7 @@
       const t = e && e.target;
       if (t && t.nodeType === 1 && t.closest(EDITABLE_SEL)) {
         triggerTypingPulse(t);
+        scheduleFadeBoundsSync();
       }
     }, true);
 
@@ -683,6 +757,7 @@
     });
     window.addEventListener("resize", () => {
       if (currentConfig.enabled === false) return;
+      scheduleFadeBoundsSync();
       scheduleLayoutScan(160);
     }, { passive: true });
 
@@ -705,7 +780,10 @@
         }
       }
       if (missing) tagGeminiLayout();
-      else scheduleAuraStateSync();
+      else {
+        scheduleAuraStateSync();
+        scheduleFadeBoundsSync();
+      }
     }, 2400);
   }
 
