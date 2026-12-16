@@ -230,9 +230,9 @@
   function getExtVersion() {
     try {
       const m = chrome.runtime.getManifest();
-      return (m && m.version) ? `v${m.version}` : "v1.3.0";
+      return (m && m.version) ? `v${m.version}` : "v1.4.0";
     } catch {
-      return "v1.3.0";
+      return "v1.4.0";
     }
   }
 

@@ -1,5 +1,9 @@
 # Changelog — Gemini Theme Studio
 
+## v1.4.0
+- **Xóa triệt để vùng sáng xanh giữa màn hình New Chat**:
+  - Ẩn hoàn toàn lớp ambient glow `.lm-glow` (`::before` / `::after`) bên trong `<chat-window class="show-lm-background">` và vô hiệu hóa các token `--bard-color-lm-glow-*` để hình nền hiển thị sạch sẽ, không còn quầng xanh ở giữa trang.
+
 ## v1.3.0
 - **Sửa lỗi vỡ khung nhập chat (Composer) trên màn hình New Chat**:
   - Khóa bộ dò Composer vào đúng phần tử `.text-input-field`, loại trừ tuyệt đối `<fieldset>`, `<input-area-v2>` và `.input-area-container` (khối đang định vị `position: absolute; bottom: 50vh` và chứa nút `Chat | Task`).

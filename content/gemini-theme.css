@@ -114,6 +114,10 @@ html[data-gts-enabled="1"]:not([data-gts-light]) chat-app {
   --bard-color-sidenav-bg: transparent !important;
   --bard-color-chat-container-bg: transparent !important;
   --bard-color-input-area-bg: rgba(var(--gts-comp-bg-2-rgb), var(--gts-comp-a)) !important;
+  --bard-color-lm-glow-chat: transparent !important;
+  --bard-color-lm-glow-task-base: transparent !important;
+  --bard-color-lm-glow-task-mid: transparent !important;
+  --bard-color-lm-glow-bloom: transparent !important;
   color: var(--gts-d-text) !important;
 }
 
@@ -135,6 +139,10 @@ html[data-gts-enabled="1"][data-gts-light] chat-app {
   --bard-color-sidenav-bg: transparent !important;
   --bard-color-chat-container-bg: transparent !important;
   --bard-color-input-area-bg: rgba(var(--gts-l-surf-rgb), var(--gts-comp-a)) !important;
+  --bard-color-lm-glow-chat: transparent !important;
+  --bard-color-lm-glow-task-base: transparent !important;
+  --bard-color-lm-glow-task-mid: transparent !important;
+  --bard-color-lm-glow-bloom: transparent !important;
   color: var(--gts-l-text) !important;
 }
 
@@ -181,6 +189,17 @@ html[data-gts-enabled="1"] :is(input-container, .input-gradient, .bottom-contain
   background: transparent !important;
   background-image: none !important;
   box-shadow: none !important;
+}
+
+html[data-gts-enabled="1"] :is(chat-window .lm-glow, .show-lm-background .lm-glow),
+html[data-gts-enabled="1"] :is(chat-window .lm-glow, .show-lm-background .lm-glow)::before,
+html[data-gts-enabled="1"] :is(chat-window .lm-glow, .show-lm-background .lm-glow)::after {
+  display: none !important;
+  content: none !important;
+  opacity: 0 !important;
+  background: none !important;
+  background-image: none !important;
+  animation: none !important;
 }
 
 html[data-gts-enabled="1"][data-gts-panel-on="1"] [data-gts-main-canvas="1"] {
