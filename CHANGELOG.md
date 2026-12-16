@@ -1,5 +1,11 @@
 # Changelog — Gemini Theme Studio
 
+## v1.5.0
+- **Sửa triệt để lỗi bị cắt ngắn phạm vi hiển thị nội dung chat**:
+  - Loại bỏ mức cắt sàn cố định `92px` trên mặt nạ cuộn (`[data-gts-scroll-fade="1"]`): chỉ cắt đúng phần thực sự bị khung `+ Ask Gemini` chồng lên (`rawOverlap > 0`), còn khi vùng cuộn đã dừng sẵn phía trên Composer thì chỉ tạo vệt mờ mềm `22px` sát mép dưới để tận dụng tối đa chiều cao đọc.
+  - Chỉ bật mặt nạ cuộn khi đang ở cuộc trò chuyện có tin nhắn và Composer nằm ở đáy màn hình, tránh cắt mất danh sách gợi ý ở màn hình *New Chat*.
+  - Thu gọn phạm vi `padding-bottom` về đúng vùng chat (`--gts-scroll-pad-bottom`), không ảnh hưởng tới danh sách cuộn của Sidebar và tự tính lại khi thay đổi kích thước cửa sổ (`resize`).
+
 ## v1.4.0
 - **Xóa triệt để vùng sáng xanh giữa màn hình New Chat**:
   - Ẩn hoàn toàn lớp ambient glow `.lm-glow` (`::before` / `::after`) bên trong `<chat-window class="show-lm-background">` và vô hiệu hóa các token `--bard-color-lm-glow-*` để hình nền hiển thị sạch sẽ, không còn quầng xanh ở giữa trang.

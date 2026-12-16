@@ -20,7 +20,9 @@ html[data-gts-enabled="1"] {
   --gts-card-radius: 14px;
   --gts-composer-radius: 24px;
   --gts-bubble-radius: 16px;
-  --gts-fade-cut: 118px;
+  --gts-fade-cut: 0px;
+  --gts-fade-feather: 22px;
+  --gts-scroll-pad-bottom: 28px;
   --gts-d-surf-rgb: 19, 23, 32;
   --gts-d-side-rgb: 15, 19, 27;
   --gts-d-over-rgb: 21, 26, 37;
@@ -284,23 +286,22 @@ html[data-gts-enabled="1"] [data-gts-scroll-fade="1"] {
   -webkit-mask-image: linear-gradient(
     to bottom,
     #000 0%,
-    #000 calc(100% - var(--gts-fade-cut, 118px) - 38px),
-    rgba(0, 0, 0, 0.30) calc(100% - var(--gts-fade-cut, 118px) - 10px),
-    transparent calc(100% - var(--gts-fade-cut, 118px))
+    #000 calc(100% - var(--gts-fade-cut, 0px) - var(--gts-fade-feather, 22px)),
+    rgba(0, 0, 0, 0.42) calc(100% - var(--gts-fade-cut, 0px) - 8px),
+    transparent calc(100% - var(--gts-fade-cut, 0px))
   );
   mask-image: linear-gradient(
     to bottom,
     #000 0%,
-    #000 calc(100% - var(--gts-fade-cut, 118px) - 38px),
-    rgba(0, 0, 0, 0.30) calc(100% - var(--gts-fade-cut, 118px) - 10px),
-    transparent calc(100% - var(--gts-fade-cut, 118px))
+    #000 calc(100% - var(--gts-fade-cut, 0px) - var(--gts-fade-feather, 22px)),
+    rgba(0, 0, 0, 0.42) calc(100% - var(--gts-fade-cut, 0px) - 8px),
+    transparent calc(100% - var(--gts-fade-cut, 0px))
   );
 }
 
 html[data-gts-enabled="1"] [data-gts-scroll-inner="1"],
-html[data-gts-enabled="1"] infinite-scroller > :last-child,
-html[data-gts-enabled="1"] .chat-history {
-  padding-bottom: 164px !important;
+html[data-gts-enabled="1"] chat-window .chat-history {
+  padding-bottom: var(--gts-scroll-pad-bottom, 28px) !important;
 }
 
 html[data-gts-enabled="1"] [data-gts-ai-card="1"] {

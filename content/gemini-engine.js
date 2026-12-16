@@ -545,7 +545,9 @@
       node.setAttribute("data-gts-user-bubble", "1");
     }
 
-    const seed = document.querySelector("infinite-scroller, model-response, user-query, message-content");
+    const mainRoot = mainCanvas || document;
+    const hasConversationTurns = Boolean(mainRoot.querySelector("model-response, user-query, message-content"));
+    const seed = mainRoot.querySelector('[data-test-id="chat-history-container"], #chat-history, chat-window infinite-scroller, model-response, user-query, message-content');
     if (seed) {
       let cur = seed;
       for (let depth = 0; depth < 10 && cur && cur !== document.body; depth++) {
@@ -555,22 +557,28 @@
           const r = cur.getBoundingClientRect();
           if (r.width >= 320 && r.height >= 240) {
             cur.setAttribute("data-gts-scroll", "1");
-            const safeFade = !primaryComposer || !cur.contains(primaryComposer);
+            const cr = primaryComposer ? primaryComposer.getBoundingClientRect() : null;
+            const composerAtBottom = Boolean(cr && cr.top >= window.innerHeight * 0.55);
+            const safeFade = hasConversationTurns && (!primaryComposer || (!cur.contains(primaryComposer) && composerAtBottom));
             if (safeFade) {
               cur.setAttribute("data-gts-scroll-fade", "1");
-              if (primaryComposer) {
-                const cr = primaryComposer.getBoundingClientRect();
-                const overlapPx = Math.round(r.bottom - cr.top + 8);
-                const cutPx = P.clamp(overlapPx, 92, 220, 118);
-                document.documentElement.style.setProperty("--gts-fade-cut", `${cutPx}px`);
-              } else {
-                document.documentElement.style.setProperty("--gts-fade-cut", "118px");
-              }
+              const rawOverlap = cr ? Math.round(r.bottom - cr.top) : 0;
+              const cutPx = rawOverlap > 0 ? P.clamp(rawOverlap + 4, 0, 180, 0) : 0;
+              const featherPx = cutPx > 0 ? 28 : 22;
+              const padBottomPx = cutPx > 0 ? Math.max(40, cutPx + 32) : 28;
+              document.documentElement.style.setProperty("--gts-fade-cut", `${cutPx}px`);
+              document.documentElement.style.setProperty("--gts-fade-feather", `${featherPx}px`);
+              document.documentElement.style.setProperty("--gts-scroll-pad-bottom", `${padBottomPx}px`);
             } else {
               cur.removeAttribute("data-gts-scroll-fade");
+              document.documentElement.style.setProperty("--gts-fade-cut", "0px");
+              document.documentElement.style.setProperty("--gts-fade-feather", "0px");
+              document.documentElement.style.setProperty("--gts-scroll-pad-bottom", "28px");
             }
-            if (cur.firstElementChild && (!primaryComposer || !cur.firstElementChild.contains(primaryComposer))) {
+            if (hasConversationTurns && cur.firstElementChild && (!primaryComposer || !cur.firstElementChild.contains(primaryComposer))) {
               cur.firstElementChild.setAttribute("data-gts-scroll-inner", "1");
+            } else if (cur.firstElementChild) {
+              cur.firstElementChild.removeAttribute("data-gts-scroll-inner");
             }
             break;
           }
@@ -673,6 +681,10 @@
       auraWindowBlurred = true;
       syncAuraVisibility();
     });
+    window.addEventListener("resize", () => {
+      if (currentConfig.enabled === false) return;
+      scheduleLayoutScan(160);
+    }, { passive: true });
 
     if (window.matchMedia) {
       try {
