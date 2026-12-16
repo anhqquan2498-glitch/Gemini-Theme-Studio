@@ -39,6 +39,7 @@
   let pollTimer = 0;
   let themeModeObserver = null;
   let layoutObserver = null;
+  let lastLocalSaveAt = 0;
   const studioListeners = new Set();
   const auraEntries = new Map();
 
@@ -86,7 +87,6 @@
   function clearLayoutMarkers() {
     const attrs = [
       "data-gts-composer",
-      "data-gts-composer-shell",
       "data-gts-ai-card",
       "data-gts-user-bubble",
       "data-gts-sidebar",
@@ -349,34 +349,51 @@
     }
   }
 
+  function isForbiddenComposerHost(node) {
+    if (!node || node.nodeType !== 1) return true;
+    const tag = node.tagName.toLowerCase();
+    if (tag === "fieldset" || tag === "input-area-v2" || tag === "input-container" || tag === "form" || tag === "chat-window" || tag === "main" || tag === "body") {
+      return true;
+    }
+    if (node.classList && (node.classList.contains("input-area-container") || node.classList.contains("chat-container"))) {
+      return true;
+    }
+    try {
+      if (node.querySelector("chat-spark-toggle, hallucination-disclaimer")) return true;
+    } catch {}
+    return false;
+  }
+
   function resolveComposerBoxFromInput(inp) {
     if (!inp || !inp.isConnected || inp.closest("#gts-studio-host")) return null;
     if (inp.closest('[role="dialog"], .cdk-overlay-pane')) return null;
 
+    const exact = inp.closest(".text-input-field");
+    if (exact && exact.isConnected && !isForbiddenComposerHost(exact)) {
+      const er = exact.getBoundingClientRect();
+      if (er.width >= 200 && er.height >= 36 && er.height <= 360) {
+        return exact;
+      }
+    }
+
     let best = null;
     let cur = inp.parentElement;
     const maxW = Math.min(1150, window.innerWidth * 0.88);
-    for (let depth = 0; depth < 10 && cur && cur !== document.body; depth++) {
-      const rect = cur.getBoundingClientRect();
-      if (rect.width >= 260 && rect.width <= maxW && rect.height >= 40 && rect.height <= 320) {
-        const btnCount = cur.querySelectorAll("button").length;
-        if (btnCount >= 2) {
-          best = cur;
-          const parent = cur.parentElement;
-          if (parent && parent !== document.body) {
-            const pr = parent.getBoundingClientRect();
-            const sameBox = Math.abs(pr.width - rect.width) <= 28 && Math.abs(pr.height - rect.height) <= 20;
-            if (sameBox && isVisualFrame(parent)) {
-              best = parent;
-            }
+    for (let depth = 0; depth < 9 && cur && cur !== document.body; depth++) {
+      if (!isForbiddenComposerHost(cur)) {
+        const rect = cur.getBoundingClientRect();
+        if (rect.width >= 260 && rect.width <= maxW && rect.height >= 40 && rect.height <= 320) {
+          const btnCount = cur.querySelectorAll("button").length;
+          if (btnCount >= 2) {
+            best = cur;
+            break;
           }
-          break;
+          if (btnCount >= 1 && isVisualFrame(cur)) {
+            best = cur;
+          }
         }
-        if (btnCount >= 1 && isVisualFrame(cur)) {
-          best = cur;
-        }
+        if (rect.height > 360 || rect.width > window.innerWidth * 0.92) break;
       }
-      if (rect.height > 360 || rect.width > window.innerWidth * 0.92) break;
       cur = cur.parentElement;
     }
     return best;
@@ -393,11 +410,11 @@
       if (box) found.add(box);
     }
     if (found.size === 0) {
-      const fallbacks = document.querySelectorAll("input-area-v2, .input-area-container, fieldset.input-area-container, .text-input-field");
+      const fallbacks = document.querySelectorAll(".text-input-field");
       for (const el of fallbacks) {
-        if (!el || !el.isConnected || el.closest("#gts-studio-host")) continue;
+        if (!el || !el.isConnected || el.closest("#gts-studio-host") || isForbiddenComposerHost(el)) continue;
         const r = el.getBoundingClientRect();
-        if (r.width >= 260 && r.height >= 40 && r.height <= 320) {
+        if (r.width >= 240 && r.height >= 40 && r.height <= 340) {
           found.add(el);
           break;
         }
@@ -407,11 +424,8 @@
   }
 
   function mountAuraOnComposer(composer) {
-    if (!composer) return;
+    if (!composer || isForbiddenComposerHost(composer)) return;
     composer.setAttribute("data-gts-composer", "1");
-    if (composer.parentElement) {
-      composer.parentElement.setAttribute("data-gts-composer-shell", "1");
-    }
     if (!auraEnabledLive || auraEntries.has(composer)) return;
 
     const existing = composer.querySelector(":scope > .gts-composer-aura");
@@ -465,17 +479,24 @@
   function tagGeminiLayout() {
     if (currentConfig.enabled === false) return;
 
-    for (const composer of Array.from(auraEntries.keys())) {
-      if (!composer.isConnected) teardownAuraEntry(composer);
-    }
     const composers = findComposerTargets();
+    const composerSet = new Set(composers);
+    for (const oldComp of Array.from(auraEntries.keys())) {
+      if (!oldComp.isConnected || !composerSet.has(oldComp)) teardownAuraEntry(oldComp);
+    }
+    document.querySelectorAll('[data-gts-composer="1"]').forEach((n) => {
+      if (!composerSet.has(n)) n.removeAttribute("data-gts-composer");
+    });
     for (const node of composers) {
       mountAuraOnComposer(node);
     }
     const primaryComposer = composers[0] || null;
 
     let sidebarRight = 0;
-    const sideCandidates = document.querySelectorAll('bard-sidenav, mat-sidenav, side-navigation-content, nav[aria-label], [role="navigation"]');
+    const primarySidebar = document.querySelector("bard-sidenav, mat-sidenav");
+    const sideCandidates = primarySidebar
+      ? [primarySidebar]
+      : Array.from(document.querySelectorAll('side-navigation-content, nav[aria-label], [role="navigation"]'));
     for (const sb of sideCandidates) {
       if (!sb || !sb.isConnected || sb.closest("#gts-studio-host")) continue;
       if (sb.parentElement && sb.parentElement.closest('[data-gts-sidebar="1"]')) continue;
@@ -483,10 +504,11 @@
       if (r.left <= 24 && r.width >= 160 && r.width <= 420 && r.height >= window.innerHeight * 0.5) {
         sb.setAttribute("data-gts-sidebar", "1");
         sidebarRight = Math.max(sidebarRight, r.right);
+        break;
       }
     }
 
-    const mainCanvas = document.querySelector("chat-window, bard-sidenav-content, main");
+    const mainCanvas = document.querySelector("bard-sidenav-content, chat-window, main");
     if (mainCanvas && mainCanvas.isConnected && !mainCanvas.closest("#gts-studio-host")) {
       mainCanvas.setAttribute("data-gts-main-canvas", "1");
     }
@@ -685,6 +707,7 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
+    if (performance.now() - lastLocalSaveAt < 500) return;
     if (changes[S.KEY_CONFIG] || changes[S.KEY_ACTIVE_WP]) {
       void hydrateFromStorage();
     }
@@ -710,7 +733,9 @@
     getState: () => ({ config: P.clone(currentConfig), wpUrl: currentWpUrl, isLight: detectGeminiLightMode() }),
     preview: (cfg, wpUrl) => applyConfigToDom(cfg, wpUrl),
     save: async (cfg, activeWpData) => {
+      lastLocalSaveAt = performance.now();
       const saved = await S.saveConfig(cfg, activeWpData);
+      lastLocalSaveAt = performance.now();
       const wpUrl = await S.resolveWallpaperUrl(saved.wallpaper, typeof activeWpData === "string" ? activeWpData : "");
       applyConfigToDom(saved, wpUrl);
       return { config: saved, wpUrl };

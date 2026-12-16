@@ -470,103 +470,113 @@
       : `radial-gradient(65% 65% at 50% 48%, rgba(${rgbVar}, 0.18) 0%, rgba(${rgbVar}, 0.82) 100%)`;
   }
 
-  function extractWallpaperPalette(imgUrl) {
+  async function decodeImageSource(imgUrl) {
+    if (typeof fetch === "function" && typeof createImageBitmap === "function") {
+      try {
+        const resp = await fetch(imgUrl);
+        if (resp.ok) {
+          const blob = await resp.blob();
+          const bmp = await createImageBitmap(blob);
+          return { src: bmp, close: () => { try { bmp.close(); } catch {} } };
+        }
+      } catch {}
+    }
     return new Promise((resolve) => {
-      if (!imgUrl || typeof imgUrl !== "string") {
-        resolve(null);
-        return;
-      }
       const img = new Image();
       img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const w = 96;
-          const h = 54;
-          const cv = document.createElement("canvas");
-          cv.width = w;
-          cv.height = h;
-          const ctx = cv.getContext("2d", { willReadFrequently: true });
-          ctx.drawImage(img, 0, 0, w, h);
-          const data = ctx.getImageData(0, 0, w, h).data;
-          const buckets = new Float64Array(36);
-          const vibrantBuckets = new Float64Array(36);
-          let lumaSum = 0;
-          let satSum = 0;
-          let count = 0;
-          let centerLumaSum = 0;
-          let centerCount = 0;
-          let brightCount = 0;
-          const xMin = Math.floor(w * 0.18);
-          const xMax = Math.ceil(w * 0.82);
-          const yMin = Math.floor(h * 0.12);
-          const yMax = Math.ceil(h * 0.88);
-          for (let i = 0; i < data.length; i += 4) {
-            if (data[i + 3] < 128) continue;
-            const px = (i >> 2) % w;
-            const py = Math.floor((i >> 2) / w);
-            const r = data[i];
-            const g = data[i + 1];
-            const b = data[i + 2];
-            const [hue, sat, lig] = rgbToHsl(r, g, b);
-            const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-            lumaSum += luma;
-            satSum += sat;
-            count++;
-            if (luma >= 0.64) brightCount++;
-            if (px >= xMin && px <= xMax && py >= yMin && py <= yMax) {
-              centerLumaSum += luma;
-              centerCount++;
-            }
-            const bi = Math.floor((((hue % 360) + 360) % 360) / 10) % 36;
-            buckets[bi] += 0.25 + (sat / 100) * 1.4;
-            if (sat >= 22 && lig >= 22 && lig <= 84) {
-              const midBoost = 1 - Math.abs(lig - 56) / 60;
-              vibrantBuckets[bi] += (sat / 100) * (sat / 100) * Math.max(0.2, midBoost);
-            }
-          }
-          if (!count) {
-            resolve(null);
-            return;
-          }
-          let domIdx = 0;
-          for (let i = 1; i < 36; i++) if (buckets[i] > buckets[domIdx]) domIdx = i;
-          let priIdx = 0;
-          for (let i = 1; i < 36; i++) if (vibrantBuckets[i] > vibrantBuckets[priIdx]) priIdx = i;
-          const domHue = domIdx * 10 + 5;
-          const priHue = vibrantBuckets[priIdx] > 0.5 ? (priIdx * 10 + 5) : domHue;
-          let secIdx = -1;
-          let secScore = -1;
-          for (let i = 0; i < 36; i++) {
-            const candHue = i * 10 + 5;
-            if (hueDistance(candHue, priHue) >= 40 && vibrantBuckets[i] > secScore) {
-              secScore = vibrantBuckets[i];
-              secIdx = i;
-            }
-          }
-          const secHue = (secIdx >= 0 && secScore > 0.3) ? (secIdx * 10 + 5) : ((priHue + 150) % 360);
-          const avgLuma = lumaSum / count;
-          const centerLuma = centerCount > 0 ? (centerLumaSum / centerCount) : avgLuma;
-          const brightRatio = brightCount / count;
-          const effectiveLuma = Math.max(avgLuma, centerLuma * 0.85 + avgLuma * 0.15);
-          const lightnessScore = clamp((effectiveLuma - 0.36) / 0.44 + Math.max(0, brightRatio - 0.24) * 0.36, 0, 1, 0);
-          resolve({
-            avgLuma,
-            centerLuma,
-            brightRatio,
-            effectiveLuma,
-            lightnessScore,
-            avgSat: satSum / count,
-            domHue,
-            priHue,
-            secHue,
-          });
-        } catch {
-          resolve(null);
-        }
-      };
+      img.onload = () => resolve({ src: img, close: () => {} });
       img.onerror = () => resolve(null);
       img.src = imgUrl;
     });
+  }
+
+  async function extractWallpaperPalette(imgUrl) {
+    if (!imgUrl || typeof imgUrl !== "string") return null;
+    const decoded = await decodeImageSource(imgUrl);
+    if (!decoded || !decoded.src) return null;
+    try {
+      const w = 96;
+      const h = 54;
+      const cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = h;
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(decoded.src, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const buckets = new Float64Array(36);
+      const vibrantBuckets = new Float64Array(36);
+      let lumaSum = 0;
+      let satSum = 0;
+      let count = 0;
+      let centerLumaSum = 0;
+      let centerCount = 0;
+      let brightCount = 0;
+      const xMin = Math.floor(w * 0.18);
+      const xMax = Math.ceil(w * 0.82);
+      const yMin = Math.floor(h * 0.12);
+      const yMax = Math.ceil(h * 0.88);
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 128) continue;
+        const px = (i >> 2) % w;
+        const py = Math.floor((i >> 2) / w);
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const [hue, sat, lig] = rgbToHsl(r, g, b);
+        const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        lumaSum += luma;
+        satSum += sat;
+        count++;
+        if (luma >= 0.64) brightCount++;
+        if (px >= xMin && px <= xMax && py >= yMin && py <= yMax) {
+          centerLumaSum += luma;
+          centerCount++;
+        }
+        const bi = Math.floor((((hue % 360) + 360) % 360) / 10) % 36;
+        buckets[bi] += 0.25 + (sat / 100) * 1.4;
+        if (sat >= 22 && lig >= 22 && lig <= 84) {
+          const midBoost = 1 - Math.abs(lig - 56) / 60;
+          vibrantBuckets[bi] += (sat / 100) * (sat / 100) * Math.max(0.2, midBoost);
+        }
+      }
+      if (!count) return null;
+      let domIdx = 0;
+      for (let i = 1; i < 36; i++) if (buckets[i] > buckets[domIdx]) domIdx = i;
+      let priIdx = 0;
+      for (let i = 1; i < 36; i++) if (vibrantBuckets[i] > vibrantBuckets[priIdx]) priIdx = i;
+      const domHue = domIdx * 10 + 5;
+      const priHue = vibrantBuckets[priIdx] > 0.5 ? (priIdx * 10 + 5) : domHue;
+      let secIdx = -1;
+      let secScore = -1;
+      for (let i = 0; i < 36; i++) {
+        const candHue = i * 10 + 5;
+        if (hueDistance(candHue, priHue) >= 40 && vibrantBuckets[i] > secScore) {
+          secScore = vibrantBuckets[i];
+          secIdx = i;
+        }
+      }
+      const secHue = (secIdx >= 0 && secScore > 0.3) ? (secIdx * 10 + 5) : ((priHue + 150) % 360);
+      const avgLuma = lumaSum / count;
+      const centerLuma = centerCount > 0 ? (centerLumaSum / centerCount) : avgLuma;
+      const brightRatio = brightCount / count;
+      const effectiveLuma = Math.max(avgLuma, centerLuma * 0.85 + avgLuma * 0.15);
+      const lightnessScore = clamp((effectiveLuma - 0.36) / 0.44 + Math.max(0, brightRatio - 0.24) * 0.36, 0, 1, 0);
+      return {
+        avgLuma,
+        centerLuma,
+        brightRatio,
+        effectiveLuma,
+        lightnessScore,
+        avgSat: satSum / count,
+        domHue,
+        priHue,
+        secHue,
+      };
+    } catch {
+      return null;
+    } finally {
+      decoded.close();
+    }
   }
 
   function buildHarmonizedPalettes(palInfo) {
@@ -644,25 +654,25 @@
     const glareSatDrop = (isBright && avgSat > 46) ? Math.round(Math.min(18, (avgSat - 44) * 0.30 * brightFactor)) : 0;
     const curStyle = String((currentEffects && currentEffects.scrimStyle) || "vignette").trim().toLowerCase();
     const scrimStyle = (curStyle === "none" && ls >= 0.22) ? "vignette" : curStyle;
-    const curBlur = clamp(currentSurfaces && currentSurfaces.glassBlur, 0, 32, 0);
-    const targetBlur = ls >= 0.42
-      ? Math.max(curBlur, clamp(lerpInt(6, 10, (ls - 0.42) / 0.58), 6, 10, 8))
-      : curBlur;
+    const targetBlur = ls >= 0.48
+      ? clamp(lerpInt(4, 8, (ls - 0.48) / 0.52), 4, 8, 6)
+      : 0;
     return {
       isBright,
       lightnessScore: ls,
       wallpaperEffects: {
+        blur: 0,
         scrimOpacity: isBright
-          ? clamp(lerpEven(48, 78, brightFactor), 42, 84, 58)
-          : clamp(lerpEven(36, 46, ls / 0.30), 32, 50, 42),
-        brightness: isBright ? clamp(lerpInt(94, 74, brightFactor), 68, 96, 86) : 100,
+          ? clamp(lerpEven(48, 76, brightFactor), 42, 82, 58)
+          : clamp(lerpEven(34, 44, ls / 0.30), 30, 48, 40),
+        brightness: isBright ? clamp(lerpInt(94, 76, brightFactor), 70, 96, 86) : 100,
         contrast: 100,
         saturate: isBright ? clamp(100 - glareSatDrop, 82, 100, 96) : 100,
         scrimStyle,
       },
       surfaces: {
         sidebarOpacity: isBright ? clamp(lerpEven(66, 84, brightFactor), 58, 88, 72) : 64,
-        panelOpacity: isBright ? clamp(lerpEven(18, 46, brightFactor), 0, 56, 26) : 0,
+        panelOpacity: 0,
         chatOpacity: isBright ? clamp(lerpEven(72, 88, brightFactor), 64, 92, 78) : 68,
         userBubbleOpacity: isBright ? clamp(lerpEven(64, 82, brightFactor), 56, 86, 70) : 62,
         composerOpacity: isBright ? clamp(lerpEven(76, 90, brightFactor), 68, 92, 82) : 74,

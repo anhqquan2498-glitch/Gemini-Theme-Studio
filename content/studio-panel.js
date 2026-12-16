@@ -224,14 +224,15 @@
   let peekExitBtn = null;
   let tabBtns = {};
   let saveTimer = 0;
+  let saveSeq = 0;
   let autoAdaptSeq = 0;
 
   function getExtVersion() {
     try {
       const m = chrome.runtime.getManifest();
-      return (m && m.version) ? `v${m.version}` : "v1.2.0";
+      return (m && m.version) ? `v${m.version}` : "v1.3.0";
     } catch {
-      return "v1.2.0";
+      return "v1.3.0";
     }
   }
 
@@ -262,15 +263,19 @@
       window.__gtsEngine.preview(ui.draft, ui.wpUrl);
     }
     clearTimeout(saveTimer);
+    const seq = ++saveSeq;
+    const snap = P.clone(ui.draft);
     const delay = immediate ? 15 : 220;
     saveTimer = setTimeout(async () => {
       try {
         if (window.__gtsEngine) {
-          const res = await window.__gtsEngine.save(ui.draft, activeWpData);
-          ui.draft = P.clone(res.config);
-          ui.wpUrl = res.wpUrl;
+          const res = await window.__gtsEngine.save(snap, activeWpData);
+          if (seq === saveSeq) {
+            ui.draft = P.clone(res.config);
+            ui.wpUrl = res.wpUrl;
+          }
         } else {
-          await S.saveConfig(ui.draft, activeWpData);
+          await S.saveConfig(snap, activeWpData);
         }
       } catch (e) {
         setStatus("Lỗi lưu: " + (e && e.message ? e.message : "unknown"), "err");
@@ -311,7 +316,6 @@
     }
 
     commitDraft(true, opts.activeWpData);
-    renderBody();
     return {
       paletteApplied: doPal,
       glassApplied: doGlass,
@@ -319,6 +323,27 @@
       scrimOpacity: ui.draft.wallpaperEffects.scrimOpacity,
       chatOpacity: ui.draft.surfaces.chatOpacity,
     };
+  }
+
+  async function selectWallpaper(id, imgUrl, name, activeWpData) {
+    ui.draft.wallpaper = id;
+    ui.wpUrl = imgUrl;
+    if (window.__gtsEngine) {
+      window.__gtsEngine.preview(ui.draft, ui.wpUrl);
+    }
+    renderBody();
+    setStatus(`Đang áp dụng ${name}...`, "busy");
+    const st = ui.draft.studio || {};
+    if (st.autoPalette !== false || st.autoGlass !== false) {
+      const res = await autoAdaptFromUrl(imgUrl, { activeWpData });
+      if (ui.draft.wallpaper !== id) return;
+      if (!res) commitDraft(true, activeWpData);
+      setStatus(formatAdaptMsg(res, `Đã chọn ${name}`), "ok");
+      renderBody();
+    } else {
+      commitDraft(true, activeWpData);
+      setStatus(`Đã chọn ${name}`, "ok");
+    }
   }
 
   function formatAdaptMsg(res, prefix) {
@@ -512,13 +537,8 @@
       grid.appendChild(el("div", {
         class: "lib-item" + (d.wallpaper === item.id ? " active" : ""),
         title: item.name,
-        onClick: async () => {
-          d.wallpaper = item.id;
-          ui.wpUrl = url;
-          commitDraft(true, "");
-          const res = await autoAdaptFromUrl(url, { activeWpData: "" });
-          setStatus(formatAdaptMsg(res, `Đã chọn ${item.name}`), "ok");
-          renderBody();
+        onClick: () => {
+          void selectWallpaper(item.id, url, item.name, "");
         },
       }, [
         el("img", { src: url, alt: item.name }),
@@ -529,13 +549,8 @@
       grid.appendChild(el("div", {
         class: "lib-item" + (d.wallpaper === item.id ? " active" : ""),
         title: `${item.name} (${Math.round((item.bytes || 0) / 1024)} KB)`,
-        onClick: async () => {
-          d.wallpaper = item.id;
-          ui.wpUrl = item.dataUrl;
-          commitDraft(true, item.dataUrl);
-          const res = await autoAdaptFromUrl(item.thumbUrl || item.dataUrl, { activeWpData: item.dataUrl });
-          setStatus(formatAdaptMsg(res, `Đã chọn ${item.name}`), "ok");
-          renderBody();
+        onClick: () => {
+          void selectWallpaper(item.id, item.dataUrl, item.name, item.dataUrl);
         },
       }, [
         el("img", { src: item.thumbUrl || item.dataUrl, alt: item.name }),
@@ -548,9 +563,9 @@
           onClick: async (e) => {
             e.stopPropagation();
             ui.library = await S.deleteLibraryWallpaper(item.id);
-            if (d.wallpaper === item.id) {
-              d.wallpaper = "builtin:kanagawa-wave";
-              ui.wpUrl = S.resolveBuiltinUrl(d.wallpaper);
+            if (ui.draft.wallpaper === item.id) {
+              ui.draft.wallpaper = "builtin:kanagawa-wave";
+              ui.wpUrl = S.resolveBuiltinUrl(ui.draft.wallpaper);
               commitDraft(true, "");
             }
             renderBody();

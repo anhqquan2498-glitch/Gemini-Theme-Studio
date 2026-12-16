@@ -1,5 +1,17 @@
 # Changelog — Gemini Theme Studio
 
+## v1.3.0
+- **Sửa lỗi vỡ khung nhập chat (Composer) trên màn hình New Chat**:
+  - Khóa bộ dò Composer vào đúng phần tử `.text-input-field`, loại trừ tuyệt đối `<fieldset>`, `<input-area-v2>` và `.input-area-container` (khối đang định vị `position: absolute; bottom: 50vh` và chứa nút `Chat | Task`).
+  - Gỡ `data-gts-composer-shell` và bỏ ép `position: relative` lên các phần tử con bên trong Composer, giữ nguyên kích thước 660px và vị trí căn giữa của thanh nhập chat.
+- **Sửa lỗi mờ toàn màn hình & lệch trạng thái khi đổi hình nền**:
+  - Nâng cấp `extractWallpaperPalette` dùng `fetch` + `createImageBitmap` (fallback `Image`) để trích xuất bảng màu ổn định cho mọi ảnh WebP tích hợp.
+  - Sửa `buildAdaptiveGlassTuning` không còn tự bật `panelOpacity > 0` hay làm kẹt `glassBlur` khi chuyển từ nền sáng sang nền tối; tự đưa `blur` & `glassBlur` về `0px` sắc nét với nền tối.
+  - Bỏ `backdrop-filter`, `margin` và `position: relative` trên `<chat-window>` (`[data-gts-main-canvas="1"]`) để không bao giờ làm mờ nền toàn trang hoặc phá bố cục New Chat.
+  - Khử lỗi tranh chấp closure/storage echo trong Studio khi bấm đổi hình nền liên tiếp.
+- **Sửa Sidebar không bị cắt logo `Gemini` & chân trang tài khoản**:
+  - Giữ nguyên chiều cao tự nhiên của `<bard-sidenav>` (bỏ `margin`/`height: calc(100% - 12px)`), bo góc gọn ở cạnh phải để hiển thị đầy đủ cả phần đầu lẫn hồ sơ tài khoản cuối sidebar.
+
 ## v1.2.0
 - **Tách riêng kính từng khu vực linh hoạt như Antigravity**:
   - Thêm `Khung nền chính (Main Canvas — panelOpacity, mặc định 0% trong suốt hoàn toàn)` tách khỏi từng thẻ trả lời AI (`chatOpacity`), loại bỏ tình trạng phủ mảng kính mờ kín nửa phải màn hình.
