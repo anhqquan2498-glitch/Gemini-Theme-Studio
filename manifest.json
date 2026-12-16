@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini Theme Studio",
+  "version": "1.2.0",
+  "description": "Custom wallpapers, auto-matched color palettes, adaptive frosted glass, reading width, and 3-state Composer Aura for Google Gemini.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://gemini.google.com/*"
+  ],
+  "action": {
+    "default_title": "Gemini Theme Studio",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "css": [
+        "content/gemini-theme.css"
+      ],
+      "js": [
+        "shared/presets.js",
+        "shared/storage.js",
+        "content/gemini-engine.js",
+        "content/studio-panel.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "wallpapers/*.webp",
+        "icons/*.png"
+      ],
+      "matches": [
+        "https://gemini.google.com/*"
+      ]
+    }
+  ]
+}

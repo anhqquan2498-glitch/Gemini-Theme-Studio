@@ -1,0 +1,40 @@
+name: Release Extension ZIP
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify manifest version matches tag
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          MANIFEST_VER=$(node -p "require('./manifest.json').version")
+          if [ "$TAG_VER" != "$MANIFEST_VER" ]; then
+            echo "Tag version ($TAG_VER) does not match manifest.json ($MANIFEST_VER)"
+            exit 1
+          fi
+
+      - name: Package clean extension ZIP
+        run: |
+          ZIP_NAME="Gemini-Theme-Studio-${GITHUB_REF_NAME}.zip"
+          zip -r "${ZIP_NAME}" manifest.json icons wallpapers shared content popup
+          ls -lh "${ZIP_NAME}"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ZIP_NAME="Gemini-Theme-Studio-${GITHUB_REF_NAME}.zip"
+          gh release create "${GITHUB_REF_NAME}" "${ZIP_NAME}" \
+            --title "Gemini Theme Studio ${GITHUB_REF_NAME}" \
+            --generate-notes

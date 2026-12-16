@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Gemini Theme Studio</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <div class="brand">
+        <img src="../icons/icon-48.png" alt="" class="logo">
+        <div>
+          <div class="name">Gemini Theme Studio <span class="ver" id="ext-ver">v1.2.0</span></div>
+          <div class="sub" id="tab-status">gemini.google.com</div>
+        </div>
+      </div>
+      <label class="switch" title="Bật / Tắt Theme">
+        <input type="checkbox" id="toggle-enabled">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="section">
+      <div class="sec-label">Chuyển nhanh bảng màu &amp; nền</div>
+      <div class="preset-grid" id="preset-grid"></div>
+    </div>
+
+    <div class="section">
+      <label class="check-row">
+        <input type="checkbox" id="toggle-aura">
+        <span>Hiệu ứng viền khung chat (Composer Aura)</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="toggle-pill">
+        <span>Hiện nút nổi Theme Studio góc phải dưới</span>
+      </label>
+    </div>
+
+    <button type="button" class="primary-btn" id="btn-open-studio">🎨 Mở Theme Studio trên Gemini</button>
+    <div class="hint">Phím tắt trên trang Gemini: <code>Ctrl+Alt+K</code></div>
+  </div>
+  <script src="../shared/presets.js"></script>
+  <script src="../shared/storage.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
