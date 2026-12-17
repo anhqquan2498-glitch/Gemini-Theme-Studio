@@ -353,8 +353,24 @@ html[data-gts-enabled="1"][data-gts-light] [data-gts-user-bubble="1"] {
   box-shadow: 0 4px 12px rgba(var(--gts-l-pri-rgb), 0.08) !important;
 }
 
+html[data-gts-enabled="1"] :is(user-query, user-query-content, user-query .query-content):not([data-gts-user-bubble="1"]) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html[data-gts-enabled="1"] [data-gts-user-bubble="1"] :is(
+  .user-query-bubble-with-background,
+  .user-query-bubble-container,
+  .query-text,
+  .query-text-line,
+  user-query-content,
+  .query-content
+),
 html[data-gts-enabled="1"] [data-gts-user-bubble="1"] [data-gts-user-bubble="1"] {
   background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
   border: none !important;
   box-shadow: none !important;
 }

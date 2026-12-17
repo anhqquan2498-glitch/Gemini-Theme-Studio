@@ -636,8 +636,22 @@
       target.setAttribute("data-gts-ai-card", "1");
     }
 
-    const userNodes = document.querySelectorAll(".user-query-bubble-with-background, user-query-content .query-text, user-query .query-content");
-    for (const node of userNodes) {
+    const userQueries = document.querySelectorAll("user-query");
+    for (const uq of userQueries) {
+      if (!uq || !uq.isConnected || uq.closest("#gts-studio-host")) continue;
+      const target =
+        uq.querySelector(".user-query-bubble-with-background") ||
+        uq.querySelector("user-query-content .query-text") ||
+        uq.querySelector(".query-text") ||
+        uq.querySelector(".query-content");
+      if (!target) continue;
+      uq.querySelectorAll('[data-gts-user-bubble="1"]').forEach((prev) => {
+        if (prev !== target) prev.removeAttribute("data-gts-user-bubble");
+      });
+      target.setAttribute("data-gts-user-bubble", "1");
+    }
+    const standaloneBubbles = document.querySelectorAll(".user-query-bubble-with-background");
+    for (const node of standaloneBubbles) {
       if (!node || !node.isConnected || node.closest("#gts-studio-host")) continue;
       if (node.closest('[data-gts-user-bubble="1"]')) continue;
       node.setAttribute("data-gts-user-bubble", "1");

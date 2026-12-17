@@ -1,5 +1,10 @@
 # Changelog — Gemini Theme Studio
 
+## v1.7.0
+- **Sửa lỗi nền đen lồng bên trong bong bóng tin nhắn người dùng**:
+  - Đổi bộ gắn `[data-gts-user-bubble="1"]` sang duyệt theo từng `<user-query>` và ưu tiên trực tiếp `.user-query-bubble-with-background` (thay vì bắt nhầm lớp bọc ngoài `.query-content` theo thứ tự DOM).
+  - Làm trong suốt toàn bộ lớp bọc và các phần tử con văn bản bên trong bong bóng người dùng, loại bỏ hoàn toàn khối nền đen đặc nằm lồng bên trong viền kính.
+
 ## v1.6.0
 - **Chặn triệt để chữ hiển thị dưới/sau thanh nhập chat `+ Ask Gemini`**:
   - Tách riêng bộ dò `infinite-scroller[data-test-id="chat-history-container"]` theo thứ tự ưu tiên rõ ràng, sửa lỗi `querySelector` bắt nhầm phần tử cha `#chat-history` (`overflow: visible`) ở bản `v1.5.0`.
